@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#00b36e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ViteDriver">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>ViteDriver | توصيل ذكي</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Lalezar&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+:root{--bg:#eefaf5;--ink:#0c1f19;--card:#fff;--line:rgba(12,31,25,.08);--gray:#6b8279;--p:#00b36e;--p2:#00d98a;--lime:#c9f31d;--soft:#e3f6ee;--e:#ff4d6d;--w:#ffb703;--shadow:0 10px 28px rgba(0,120,80,.12);--display:'Lalezar','Cairo',sans-serif}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;overflow-x:hidden}
+button{font-family:inherit}
+
+/* Loading */
+#loadingScreen{position:fixed;inset:0;z-index:999;background:linear-gradient(135deg,#00a862,#00d98a);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .4s}
+#loadingScreen.hide{opacity:0;pointer-events:none}
+.loader-logo{width:104px;height:104px;border-radius:26px;box-shadow:0 14px 34px rgba(0,0,0,.35);animation:float 2s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.loader-spinner{width:42px;height:42px;border-radius:50%;border:4px solid rgba(255,255,255,.3);border-top-color:var(--lime);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-txt{font-weight:700;font-size:14px}
+
+/* Hero */
+#hero{display:none;min-height:100vh;flex-direction:column}
+.hero-top{padding:50px 24px 34px;text-align:center;color:#fff;border-radius:0 0 40px 40px;background:linear-gradient(135deg,#00a862,#00d98a);box-shadow:0 12px 34px rgba(0,168,98,.3)}
+.hero-emoji{width:92px;height:92px;border-radius:24px;display:block;margin:0 auto 10px;box-shadow:0 14px 34px rgba(0,0,0,.35);animation:float 3s ease-in-out infinite}
+.hero-title{font-family:var(--display);font-size:42px;font-weight:400;line-height:1.1;margin-bottom:8px}
+.hero-sub{font-size:14px;font-weight:600;opacity:.92;max-width:300px;margin:0 auto;line-height:1.7}
+.features{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:20px 18px 6px;max-width:480px;margin:0 auto;width:100%}
+.feat{background:var(--card);border-radius:24px;padding:16px 12px;text-align:center;box-shadow:var(--shadow)}
+.feat:first-child{background:var(--lime)}
+.feat-icon{font-size:28px;margin-bottom:6px}
+.feat h4{font-size:13px;font-weight:900;margin-bottom:3px}
+.feat p{font-size:11px;font-weight:600;color:var(--gray);line-height:1.5}
+.feat:first-child p{color:#4a5a05}
+.hero-btns{padding:18px 18px 34px;display:flex;flex-direction:column;gap:10px;max-width:480px;margin:0 auto;width:100%}
+
+/* Buttons */
+.btn-main{width:100%;padding:16px;border:none;border-radius:20px;font-size:16px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:.2s}
+.btn-main:active{transform:scale(.97)}
+.btn-primary{color:#fff;background:linear-gradient(135deg,#00a862,#00d98a);box-shadow:0 10px 22px rgba(0,168,98,.3)}
+.btn-secondary{background:var(--ink);color:#fff}
+.btn-outline{background:#fff;color:var(--ink);box-shadow:var(--shadow);font-size:14px;padding:13px}
+.btn-main:disabled{background:#c3cfca;box-shadow:none;cursor:not-allowed}
+
+/* Auth */
+#authPanel{display:none;min-height:100vh;flex-direction:column}
+.auth-header{padding:22px 18px 10px;display:flex;align-items:center;gap:12px}
+.back-btn{width:42px;height:42px;border-radius:50%;background:#fff;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px}
+.auth-title-bar h2{font-family:var(--display);font-size:26px;font-weight:400}
+.auth-title-bar p{font-size:12px;font-weight:600;color:var(--gray)}
+.auth-body{flex:1;padding:12px 18px 30px;max-width:500px;margin:0 auto;width:100%}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.role-card{background:#fff;border:3px solid transparent;border-radius:26px;padding:20px 10px;text-align:center;cursor:pointer;box-shadow:var(--shadow);transition:.2s}
+.role-card.selected{border-color:var(--p);background:var(--soft)}
+.role-card.selected .role-icon{transform:scale(1.18)}
+.role-icon{font-size:38px;display:block;margin-bottom:6px;transition:.2s}
+.role-name{font-size:14px;font-weight:900}
+.role-desc{font-size:11px;font-weight:600;color:var(--gray);margin-top:3px}
+.role-card-wide{grid-column:span 2}
+.inp-group{margin-bottom:10px}
+.inp-label{font-size:12px;font-weight:800;color:var(--gray);margin-bottom:5px;display:block}
+.inp{width:100%;padding:14px 16px;background:#fff;border:2px solid transparent;border-radius:18px;font-family:'Cairo';font-size:15px;font-weight:600;color:var(--ink);box-shadow:var(--shadow)}
+.inp:focus{outline:none;border-color:var(--p2)}
+.file-zone{border:2px dashed #b7d3c7;background:#fff;border-radius:22px;padding:18px;text-align:center;cursor:pointer;margin-bottom:10px}
+.file-zone.has-file{border-color:var(--p);background:var(--soft)}
+.file-zone input{display:none}
+.err-box{background:#ffe9ed;color:#d6304f;border-radius:16px;padding:11px 14px;font-size:13px;font-weight:700;display:none;margin-bottom:10px}
+
+/* Waiting */
+#waitingScreen{display:none;min-height:100vh;align-items:center;justify-content:center;padding:26px}
+.waiting-box{background:#fff;border-radius:34px;padding:34px 24px;text-align:center;width:100%;max-width:380px;box-shadow:var(--shadow)}
+.waiting-icon{font-size:58px;margin-bottom:12px;animation:float 2.5s ease-in-out infinite}
+.waiting-title{font-family:var(--display);font-size:28px;margin-bottom:6px}
+.waiting-sub{font-size:13px;font-weight:600;color:var(--gray);line-height:1.7;margin-bottom:16px}
+.status-steps{text-align:right;margin:14px 0}
+.step{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;margin-bottom:6px;font-size:13px;font-weight:700}
+.step.done{background:var(--lime)}.step.pending{background:#fff3cf;color:#8a6200}.step.wait{background:var(--soft);color:var(--gray)}
+
+/* Toast */
+.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;border-radius:999px;padding:12px 20px;z-index:9999;transition:.25s;opacity:0;font-weight:800;font-size:13px;max-width:92%;text-align:center;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.toast.s{background:#00a862}.toast.e{background:var(--e)}.toast.w{background:var(--w);color:var(--ink)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="loadingScreen">
+  <img class="loader-logo" src="icon-192.png" alt="ViteDriver" width="104" height="104"><div class="loader-spinner"></div><div class="loader-txt">جاري التحقق...</div>
+</div>
+
+<!-- HERO -->
+<div id="hero" style="display:none;flex-direction:column">
+  <div class="hero-top">
+    <img class="hero-emoji" src="icon-192.png" alt="ViteDriver" width="92" height="92">
+    <h1 class="hero-title">ViteDriver<br>توصيل ذكي</h1>
+    <p class="hero-sub">منصة التوصيل بنظام التفاوض على السعر في الجزائر</p>
+  </div>
+  <div class="features">
+    <div class="feat"><div class="feat-icon">💬</div><h4>تفاوض على السعر</h4><p>أنت تقترح والموصل يقبل أو يتفاوض</p></div>
+    <div class="feat"><div class="feat-icon">📍</div><h4>موقع دقيق</h4><p>حدّد موقعك على الخريطة ليصلك الموصل بسرعة</p></div>
+    <div class="feat"><div class="feat-icon">⚡</div><h4>سريع وموثوق</h4><p>موصلون معتمدون في منطقتك</p></div>
+    <div class="feat"><div class="feat-icon">🔐</div><h4>رمز تسليم آمن</h4><p>لا يُسلَّم الطلب إلا بالرمز الصحيح</p></div>
+  </div>
+  <div class="hero-btns">
+    <button class="btn-main btn-primary" onclick="showAuth('login')"><i class="fas fa-sign-in-alt"></i> تسجيل الدخول</button>
+    <button class="btn-main btn-secondary" onclick="showAuth('register')"><i class="fas fa-user-plus"></i> إنشاء حساب جديد</button>
+  </div>
+</div>
+
+<!-- AUTH -->
+<div id="authPanel" style="display:none;flex-direction:column">
+  <div class="auth-header">
+    <div class="back-btn" onclick="goBack()"><i class="fas fa-arrow-right"></i></div>
+    <div class="auth-title-bar"><h2 id="authPanelTitle">تسجيل الدخول</h2><p id="authPanelSub">مرحباً بك في ViteDriver</p></div>
+  </div>
+  <div class="auth-body">
+
+    <div id="loginForm">
+      <div class="inp-group"><label class="inp-label">📱 رقم الهاتف</label>
+        <input class="inp" id="loginPhone" type="tel" placeholder="0700000000" maxlength="10"></div>
+      <div class="inp-group"><label class="inp-label">🔑 كلمة المرور</label>
+        <input class="inp" id="loginPass" type="password" placeholder="••••••••"></div>
+      <div class="err-box" id="loginErr"></div>
+      <button class="btn-main btn-primary" id="loginBtn" onclick="doLogin()" style="margin-top:6px"><i class="fas fa-sign-in-alt"></i> دخول</button>
+      <button class="btn-main btn-outline" onclick="showAuth('register')" style="margin-top:10px">ليس لديك حساب؟ سجّل الآن</button>
+    </div>
+
+    <div id="registerForm" style="display:none">
+      <div id="step1">
+        <p style="font-size:13px;font-weight:700;color:var(--gray);margin-bottom:12px;text-align:center">اختر دورك في المنصة</p>
+        <div class="role-grid">
+          <div class="role-card" onclick="selectRole('customer',this)"><span class="role-icon">👤</span><div class="role-name">زبون</div><div class="role-desc">اطلب توصيل</div></div>
+          <div class="role-card" onclick="selectRole('driver',this)"><span class="role-icon">🛵</span><div class="role-name">موصل</div><div class="role-desc">اكسب من التوصيل</div></div>
+          <div class="role-card role-card-wide" onclick="selectRole('merchant',this)"><span class="role-icon">🏪</span><div class="role-name">تاجر / متجر</div><div class="role-desc">أرسل طلبات لزبائنك</div></div>
+        </div>
+        <div class="err-box" id="step1Err"></div>
+        <button class="btn-main btn-primary" onclick="goStep2()">التالي <i class="fas fa-arrow-left"></i></button>
+      </div>
+
+      <div id="step2" style="display:none">
+        <div class="inp-group"><label class="inp-label">👤 الاسم الكامل</label><input class="inp" id="regName" placeholder="أدخل اسمك الكامل"></div>
+        <div class="inp-group"><label class="inp-label">📱 رقم الهاتف (للدخول)</label><input class="inp" id="regPhone" type="tel" placeholder="0700000000" maxlength="10"></div>
+        <div class="inp-group"><label class="inp-label">🔑 كلمة المرور</label><input class="inp" id="regPass" type="password" placeholder="6 أحرف على الأقل"></div>
+
+        <div id="driverFields" style="display:none">
+          <div class="inp-group"><label class="inp-label">🏍️ نوع المركبة</label><input class="inp" id="regVehicle" placeholder="دراجة نارية / سيارة / دراجة هوائية"></div>
+          <div class="inp-group"><label class="inp-label">🔢 رقم اللوحة</label><input class="inp" id="regPlate" placeholder="مثال: 123-45-67"></div>
+          <div class="file-zone" id="idZone" onclick="document.getElementById('idCardFile').click()">
+            <i class="fas fa-id-card" style="font-size:26px;color:var(--p);margin-bottom:6px"></i>
+            <p style="font-size:13px;font-weight:800">بطاقة التعريف الوطنية</p>
+            <p style="font-size:11px;color:var(--gray)">اضغط لرفع الصورة (إجباري)</p>
+            <input type="file" id="idCardFile" accept="image/*" onchange="fileSelected('idCardFile','idZone','idFileName')">
+            <p id="idFileName" style="font-size:11px;color:var(--p);margin-top:5px"></p>
+          </div>
+          <div class="file-zone" id="motoZone" onclick="document.getElementById('motoFile').click()">
+            <i class="fas fa-motorcycle" style="font-size:26px;color:var(--w);margin-bottom:6px"></i>
+            <p style="font-size:13px;font-weight:800">صورة المركبة مع الشعار</p>
+            <p style="font-size:11px;color:var(--gray)">اضغط لرفع الصورة (اختياري — أولوية في الطلبات ⭐)</p>
+            <input type="file" id="motoFile" accept="image/*" onchange="fileSelected('motoFile','motoZone','motoFileName')">
+            <p id="motoFileName" style="font-size:11px;color:var(--p);margin-top:5px"></p>
+          </div>
+        </div>
+
+        <div class="err-box" id="step2Err"></div>
+        <button class="btn-main btn-primary" id="regBtn" onclick="doRegister()"><i class="fas fa-check"></i> إنشاء الحساب</button>
+        <button class="btn-main btn-outline" onclick="goStep1Back()" style="margin-top:10px"><i class="fas fa-arrow-right"></i> رجوع</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- WAITING -->
+<div id="waitingScreen" style="display:none;align-items:center;justify-content:center">
+  <div class="waiting-box">
+    <div class="waiting-icon">⏳</div>
+    <div class="waiting-title">طلبك قيد المراجعة</div>
+    <p class="waiting-sub">تم استلام طلبك وسيتم التحقق من هويتك من طرف الإدارة قريباً</p>
+    <div class="status-steps">
+      <div class="step done"><i class="fas fa-check-circle"></i> تم إرسال طلب التسجيل</div>
+      <div class="step pending"><i class="fas fa-clock"></i> مراجعة الوثائق</div>
+      <div class="step wait"><i class="fas fa-circle"></i> تفعيل الحساب</div>
+    </div>
+    <button class="btn-main btn-primary" onclick="checkVerification()" style="margin-bottom:8px"><i class="fas fa-sync-alt"></i> تحديث الحالة</button>
+    <button class="btn-main btn-outline" onclick="doSignOut()"><i class="fas fa-sign-out-alt"></i> خروج</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// ════════════════ FIREBASE / SUPABASE ════════════════
+firebase.initializeApp({
+  apiKey:"AIzaSyA733nqWPcf7mMIrBoRrhdWZyYoVQt30JQ",
+  authDomain:"mytestapp-4a7fa.firebaseapp.com",
+  projectId:"mytestapp-4a7fa",
+  storageBucket:"mytestapp-4a7fa.firebasestorage.app",
+  messagingSenderId:"224528621061",
+  appId:"1:224528621061:web:771a04bf846c205062066c"
+});
+const auth=firebase.auth(), db=firebase.firestore();
+const SUPABASE_URL="https://mszvcnxdidhhwqdhrycc.supabase.co";
+const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1zenZjbnhkaWRoaHdxZGhyeWNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4NTIwNDYsImV4cCI6MjA5MjQyODA0Nn0.5qk1o_7nlx5rQEBnPCGphjBpu1jAaK_PunFKP2PkHj4";
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+// ════════════════ STATE / HELPERS ════════════════
+let currentUser=null, selectedRole='', registering=false;
+const $=id=>document.getElementById(id);
+const showEl=id=>{const e=$(id); if(e) e.style.display='block';};
+const hideEl=id=>{const e=$(id); if(e) e.style.display='none';};
+function toast(msg,type=''){
+  const el=$('toast'); el.innerText=msg; el.className='toast '+type+' show';
+  clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),3500);
+}
+function setErr(id,msg){const el=$(id); if(!el) return; el.innerText=msg; el.style.display=msg?'block':'none';}
+function disableBtn(id,txt='...'){const el=$(id); if(el){el.disabled=true; el._orig=el.innerHTML; el.innerHTML=`<i class="fas fa-circle-notch fa-spin"></i> ${txt}`;}}
+function enableBtn(id){const el=$(id); if(el){el.disabled=false; el.innerHTML=el._orig||'';}}
+
+const ROLE_PAGES={customer:'customer.html',driver:'driver.html',merchant:'merchant.html'};
+function hideLoader(){const l=$('loadingScreen'); if(!l) return; l.classList.add('hide'); setTimeout(()=>{l.style.display='none';},400);}
+function showHero(){hideEl('authPanel'); hideEl('waitingScreen'); $('hero').style.display='flex';}
+function showWaiting(){hideEl('hero'); hideEl('authPanel'); $('waitingScreen').style.display='flex';}
+function cacheRole(role,verified){try{localStorage.setItem('vd_role',role); localStorage.setItem('vd_verified',verified?'1':'0');}catch(e){}}
+function clearRoleCache(){try{localStorage.removeItem('vd_role'); localStorage.removeItem('vd_verified');}catch(e){}}
+function routeByRole(role,verified){
+  if(role==='driver'&&!verified){hideLoader(); showWaiting(); return true;}
+  const page=ROLE_PAGES[role];
+  if(page){location.replace(page); return true;}
+  return false;
+}
+
+// شبكة ضعيفة: لا نترك شاشة التحميل معلّقة
+const loaderFallback=setTimeout(()=>{if(!currentUser){hideLoader(); showHero();}},6000);
+
+auth.onAuthStateChanged(async user=>{
+  if(registering) return;               // التسجيل قيد التنفيذ → doRegister يوجّه بنفسه
+  clearTimeout(loaderFallback);
+  if(!user){clearRoleCache(); currentUser=null; hideLoader(); showHero(); return;}
+  currentUser=user;
+  const cRole=localStorage.getItem('vd_role'), cVer=localStorage.getItem('vd_verified')==='1';
+  if(cRole&&(cRole!=='driver'||cVer)&&routeByRole(cRole,cVer)) return;
+  try{
+    const doc=await db.collection('users').doc(user.uid).get();
+    if(!doc.exists){await auth.signOut(); clearRoleCache(); hideLoader(); showHero(); return;}
+    const data=doc.data();
+    cacheRole(data.role,!!data.isVerified);
+    if(!routeByRole(data.role,!!data.isVerified)){
+      await auth.signOut(); clearRoleCache(); hideLoader(); showHero(); toast('دور غير معروف','e');
+    }
+  }catch(e){console.error('Auth state error:',e); hideLoader(); showHero(); toast('خطأ في الاتصال','e');}
+});
+window.addEventListener('pageshow',e=>{if(e.persisted) location.reload();});
+
+// ════════════════ NAVIGATION ════════════════
+function showAuth(mode){
+  hideEl('hero'); $('authPanel').style.display='flex';
+  hideEl('loginForm'); hideEl('registerForm');
+  if(mode==='login'){
+    $('authPanelTitle').innerText='تسجيل الدخول'; $('authPanelSub').innerText='أهلاً بك مجدداً 👋'; showEl('loginForm');
+  }else{
+    $('authPanelTitle').innerText='إنشاء حساب'; $('authPanelSub').innerText='انضم إلى ViteDriver 🛵'; showEl('registerForm'); goStep1Back();
+  }
+}
+function goBack(){hideEl('authPanel'); $('hero').style.display='flex';}
+
+// ════════════════ LOGIN ════════════════
+async function doLogin(){
+  const phone=$('loginPhone').value.trim(), pass=$('loginPass').value.trim();
+  setErr('loginErr','');
+  if(!phone||!pass) return setErr('loginErr','⚠️ أدخل رقم الهاتف وكلمة المرور');
+  if(!/^(05|06|07)[0-9]{8}$/.test(phone)) return setErr('loginErr','⚠️ رقم الهاتف غير صحيح — يبدأ بـ 05/06/07 ويكون 10 أرقام');
+  disableBtn('loginBtn','جاري الدخول...');
+  try{ await auth.signInWithEmailAndPassword(phone+'@vitedriver.dz',pass); }  // onAuthStateChanged يتولى التوجيه
+  catch(e){
+    const msgs={'auth/user-not-found':'❌ هذا الرقم غير مسجل','auth/wrong-password':'❌ كلمة المرور خاطئة',
+      'auth/invalid-credential':'❌ رقم الهاتف أو كلمة المرور خاطئة','auth/too-many-requests':'⚠️ محاولات كثيرة — انتظر قليلاً'};
+    setErr('loginErr',msgs[e.code]||'❌ '+e.message); enableBtn('loginBtn');
+  }
+}
+
+// ════════════════ REGISTER ════════════════
+function selectRole(role,el){
+  selectedRole=role;
+  document.querySelectorAll('.role-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected'); setErr('step1Err','');
+}
+function goStep2(){
+  if(!selectedRole) return setErr('step1Err','⚠️ اختر دورك أولاً');
+  hideEl('step1'); showEl('step2');
+  $('driverFields').style.display=selectedRole==='driver'?'block':'none';
+}
+function goStep1Back(){
+  hideEl('step2'); showEl('step1'); selectedRole='';
+  document.querySelectorAll('.role-card').forEach(c=>c.classList.remove('selected'));
+}
+function fileSelected(inputId,zoneId,nameId){
+  const f=$(inputId).files[0];
+  if(f){$(zoneId).classList.add('has-file'); $(nameId).innerText='✅ '+f.name;}
+}
+
+async function doRegister(){
+  const name=$('regName').value.trim(), phone=$('regPhone').value.trim(), pass=$('regPass').value.trim();
+  setErr('step2Err','');
+  if(!name) return setErr('step2Err','⚠️ أدخل اسمك الكامل');
+  if(!/^(05|06|07)[0-9]{8}$/.test(phone)) return setErr('step2Err','⚠️ رقم الهاتف غير صحيح — يبدأ بـ 05/06/07 ويكون 10 أرقام');
+  if(pass.length<6) return setErr('step2Err','⚠️ كلمة المرور 6 أحرف على الأقل');
+
+  const isDriver=selectedRole==='driver';
+  const vehicle=isDriver?$('regVehicle').value.trim():'', plate=isDriver?$('regPlate').value.trim():'';
+  const idFile=isDriver?$('idCardFile').files[0]:null, motoFile=isDriver?$('motoFile').files[0]:null;
+  if(isDriver){
+    if(!vehicle) return setErr('step2Err','⚠️ أدخل نوع المركبة');
+    if(!plate)   return setErr('step2Err','⚠️ أدخل رقم اللوحة');
+    if(!idFile)  return setErr('step2Err','⚠️ يجب رفع صورة بطاقة التعريف');
+  }
+
+  disableBtn('regBtn','جاري الإنشاء...');
+  registering=true;            // يمنع التوجيه التلقائي قبل اكتمال حفظ البيانات
+  let createdUser=null;
+  try{
+    const cred=await auth.createUserWithEmailAndPassword(phone+'@vitedriver.dz',pass);
+    createdUser=cred.user;
+    let idCardUrl='', motoLogoUrl='', hasLogo=false;
+    const isVerified=!isDriver;
+
+    if(isDriver){
+      $('regBtn').innerHTML='<i class="fas fa-cloud-upload-alt fa-spin"></i> رفع الصور...';
+      const idName='id_'+Date.now()+'_'+idFile.name.replace(/[^a-zA-Z0-9.]/g,'_');
+      const {error:e1}=await sb.storage.from('products').upload(idName,idFile);
+      if(e1) throw new Error('فشل رفع صورة البطاقة، حاول مجدداً');
+      idCardUrl=`${SUPABASE_URL}/storage/v1/object/public/products/${idName}`;
+      if(motoFile){
+        const motoName='moto_'+Date.now()+'_'+motoFile.name.replace(/[^a-zA-Z0-9.]/g,'_');
+        const {error:e2}=await sb.storage.from('products').upload(motoName,motoFile);
+        if(!e2){motoLogoUrl=`${SUPABASE_URL}/storage/v1/object/public/products/${motoName}`; hasLogo=true;}
+      }
+    }
+
+    await db.collection('users').doc(createdUser.uid).set({
+      uid:createdUser.uid,name,phone,role:selectedRole,isVerified,hasLogo,idCardUrl,motoLogoUrl,
+      vehicleType:vehicle,plateNumber:plate,rating:5.0,debt:0,fcmToken:'',
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    if(isDriver){
+      await db.collection('driverApplications').doc(createdUser.uid).set({
+        driverId:createdUser.uid,name,phone,vehicleType:vehicle,plateNumber:plate,
+        idCardUrl,motoLogoUrl,hasLogo,status:'pending',appliedAt:firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    toast('✅ تم إنشاء الحساب!','s');
+    currentUser=createdUser; cacheRole(selectedRole,isVerified);
+    registering=false;
+    routeByRole(selectedRole,isVerified);
+  }catch(e){
+    if(createdUser){try{await createdUser.delete();}catch(_){try{await auth.signOut();}catch(__){}}}   // لا نترك حساباً يتيماً
+    registering=false;
+    const msgs={'auth/email-already-in-use':'❌ هذا الرقم مسجل مسبقاً — استخدم تسجيل الدخول','auth/weak-password':'❌ كلمة المرور ضعيفة جداً'};
+    setErr('step2Err',msgs[e.code]||'❌ '+e.message); enableBtn('regBtn');
+  }
+}
+
+// ════════════════ WAITING ════════════════
+async function checkVerification(){
+  if(!currentUser) return;
+  try{
+    const doc=await db.collection('users').doc(currentUser.uid).get();
+    if(doc.exists&&doc.data().isVerified){
+      cacheRole('driver',true); toast('✅ تم تفعيل حسابك! يتم التوجيه...','s');
+      setTimeout(()=>location.href='driver.html',1500);
+    }else toast('⏳ لم يتم التفعيل بعد، انتظر قليلاً','w');
+  }catch(e){toast('❌ خطأ في التحديث','e');}
+}
+async function doSignOut(){
+  await auth.signOut(); clearRoleCache(); hideEl('waitingScreen'); $('hero').style.display='flex'; currentUser=null;
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&$('loginForm').style.display!=='none') doLogin();
+});
+</script>
+<script src="pwa.js"></script>
+</body>
+</html>

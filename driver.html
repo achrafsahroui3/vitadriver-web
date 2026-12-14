@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#00b36e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ViteDriver">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>ViteDriver | الموصل</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Lalezar&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="driver.css">
+</head>
+<body>
+
+<div class="blocked-overlay" id="blockedOverlay"><div class="blocked-card">
+  <i class="fas fa-lock"></i><h3>الحساب محظور</h3>
+  <p>وصلت ديونك إلى 200,000 دج. تواصل مع الدعم لإعادة التفعيل.</p>
+  <a href="https://wa.me/213784159047" class="btn whatsapp-btn"><i class="fab fa-whatsapp"></i> الدعم</a>
+  <button class="btn btn-p" onclick="checkAccountStatus()">تحديث الحالة</button>
+</div></div>
+
+<div class="header">
+  <h2><i class="fas fa-bolt"></i> ViteDriver</h2>
+  <div class="header-row">
+    <div class="status" onclick="toggleOnline()"><div class="status-dot"></div><span id="st">متصل 🟢</span></div>
+    <div class="daily-log" onclick="toggleNotifications()"><i class="fas fa-bell" id="notifIcon"></i><span id="headerLog">0</span> طلبات اليوم</div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="debt-card" id="debtCard">
+    <div class="debt-title">الديون</div>
+    <div class="debt-amount"><span id="debtAmount">0</span> دج</div>
+    <div class="debt-hint">5 دج لكل طلبية • الحد الأقصى 200,000 دج</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-v" id="tDel">0</div><div class="stat-l">مكتملة اليوم</div></div>
+    <div class="stat"><div class="stat-v" id="driverRating">5.0</div><div class="stat-l">تقييمك ⭐</div></div>
+  </div>
+
+  <div class="fame-bar">
+    <div class="fame-info"><div>مستواك: <span id="fameLevel">عالي 🔥</span></div><small>التقييم الأعلى = طلبات أكثر</small></div>
+    <div class="fame-stars" id="fameStars">⭐⭐⭐⭐⭐</div>
+  </div>
+
+  <div class="gps">
+    <div><i class="fas fa-location-dot"></i>GPS: <b id="gpsT">نشط</b></div>
+    <div class="gps-on" id="gpsI"></div>
+  </div>
+
+  <div class="section-title"><span>طلبات متاحة</span><button onclick="refreshOrders()" aria-label="تحديث">🔄</button></div>
+  <div id="orders"></div>
+</div>
+
+<!-- بعد القبول: تفاصيل + رمز التسليم -->
+<div class="modal" id="codeModal"><div class="modal-c">
+  <h3><i class="fas fa-motorcycle"></i> <span id="stepTitle">جاري التوصيل</span></h3>
+  <div class="map-box" id="orderMap" style="display:none"></div>
+  <div class="account-section" id="pickupSec" style="display:none">
+    <h4>📍 الاستلام من المتجر</h4>
+    <p><b>المتجر:</b> <span id="pickName">--</span></p>
+    <p id="pickAddrRow" style="display:none"><b>العنوان:</b> <span id="pickAddress"></span></p>
+    <div class="call-row"><a id="pickCall" href="#"><i class="fas fa-phone"></i> اتصال بالمتجر</a><a id="pickMap" href="#" target="_blank" rel="noopener"><i class="fas fa-map-location-dot"></i> الخريطة</a></div>
+  </div>
+  <button class="btn btn-p" id="pickBtn" style="display:none" onclick="markPicked()">📦 استلمت السلعة من المتجر</button>
+  <div class="account-section">
+    <h4>🏠 التسليم للزبون</h4>
+    <p><b>المنتج:</b> <span id="activeProduct">--</span></p>
+    <p><b>العنوان:</b> <span id="activeAddress">--</span></p>
+    <p><b>الهاتف:</b> <span id="activePhone">--</span>
+      <a href="#" id="callCustomerBtn" style="display:none;margin-right:8px;background:var(--s);color:#fff;padding:3px 10px;text-decoration:none;font-size:13px;border-radius:999px"><i class="fas fa-phone"></i> اتصال</a>
+      <a href="#" id="delMap" target="_blank" rel="noopener" style="display:none;margin-right:6px;background:var(--ink);color:#fff;padding:3px 10px;text-decoration:none;font-size:13px;border-radius:999px"><i class="fas fa-map-location-dot"></i> موقعه</a></p>
+    <p id="activeFee" style="font-weight:900;color:var(--w)"></p>
+    <div id="activeNote" style="display:none" class="order-note"></div>
+  </div>
+  <h3>تأكيد التسليم</h3>
+  <p class="otp-hint">أدخل الرمز الذي يعطيه لك الزبون</p>
+  <div class="code-inputs">
+    <input type="text" maxlength="4" id="deliveryCode" placeholder="••••" inputmode="numeric" autocomplete="off" class="field otp">
+  </div>
+  <button class="btn btn-p" onclick="confirmCode()">تأكيد التوصيل</button>
+  <p id="codeError" style="color:var(--e);font-size:12px;display:none;text-align:center">رمز غير صحيح</p>
+</div></div>
+
+<!-- تفاصيل قبل القبول -->
+<div class="modal" id="orderModal"><div class="modal-c">
+  <button class="close-modal" onclick="closeOrderModal()">&times;</button>
+  <h3>تفاصيل الطلب</h3>
+  <div class="map-box" id="detailMap" style="display:none"></div>
+  <div class="account-section">
+    <p><b>المنتج:</b> <span id="modalProduct"></span></p>
+    <p><b>العنوان:</b> <span id="modalAddress"></span></p>
+    <p><b>الهاتف:</b> <span id="modalPhone">--</span></p>
+    <p><b>الاستلام:</b> <span id="modalFrom"></span></p>
+    <p><b>رسوم التوصيل:</b> <span id="modalFee" style="color:var(--w);font-weight:900"></span></p>
+    <div id="modalNote" style="display:none" class="order-note"><i class="fas fa-sticky-note"></i> <span id="modalNoteText"></span></div>
+    <p style="margin-top:12px;font-size:12px;color:var(--gray)"><b>رمز التسليم:</b></p>
+    <p style="font-size:24px;font-weight:900;letter-spacing:8px;filter:blur(6px);text-align:center">••••</p>
+    <p class="otp-hint">اسحب لقبول الطلب ← يظهر لك التسليم</p>
+  </div>
+  <div class="slide"><div class="slide-t" id="modalSlideTrack"><div class="slide-p" id="modalSlideProgress"></div><div class="slide-h" id="modalSlideHandle">»</div></div></div>
+</div></div>
+
+<!-- التفاوض -->
+<div class="modal" id="negModal"><div class="modal-c">
+  <button class="close-modal" onclick="closeNegModal()">&times;</button>
+  <h3>تفاوض على السعر</h3>
+  <p style="text-align:center;font-size:12px;color:var(--gray)">السعر الحالي</p>
+  <div id="negOrderFee" style="font-size:28px;font-weight:900;color:var(--w);margin:4px 0 12px">--</div>
+  <div id="negHistoryDiv" style="max-height:130px;overflow-y:auto;margin-bottom:10px"></div>
+  <input type="number" id="driverCounterInput" inputmode="numeric" placeholder="اقترح سعرك (دج)" min="50" class="field">
+  <p class="otp-hint" style="margin:8px 0">الزبون عنده دقيقتان للرد</p>
+  <button class="btn btn-p" onclick="sendDriverCounter()">إرسال العرض</button>
+</div></div>
+
+<div class="modal" id="successModal"><div class="modal-c success-screen" id="successScreen">
+  <i class="fas fa-check-circle"></i><h3>تم التوصيل!</h3>
+  <div class="reward"><div style="font-size:13px;color:var(--gray)">تمت العملية</div><small>+5 دج دين</small></div>
+  <button class="btn btn-p" onclick="closeSuccessModal()">طلب جديد</button>
+</div></div>
+
+<!-- حسابي -->
+<div class="modal" id="accountModal"><div class="modal-c">
+  <button class="close-modal" onclick="closeAccountModal()">&times;</button>
+  <h3>حسابي</h3>
+  <div class="account-section earn-card">
+    <h4>أرباحي</h4>
+    <div id="bigEarnings">0 دج</div>
+  </div>
+  <div class="account-section"><h4>معلوماتي</h4>
+    <div class="account-row"><span>الاسم</span><span class="val" id="accName">--</span></div>
+    <div class="account-row"><span>الهاتف</span><span class="val" id="accPhone">--</span></div>
+    <div class="account-row"><span>المركبة</span><span class="val" id="accVehicle">--</span></div>
+    <div class="account-row"><span>التقييم</span><span class="val" id="accRating">--</span></div>
+  </div>
+  <div class="account-section"><h4>الديون والصافي</h4>
+    <div class="account-row"><span>الديون الحالية</span><span class="val" style="color:var(--e)" id="accDebt">0 دج</span></div>
+    <div class="account-row"><span>صافي الربح</span><span class="val" id="accNet">0 دج</span></div>
+  </div>
+  <div class="account-section"><h4>🔔 إشعارات الطلبات (مجانية)</h4>
+    <p style="font-size:12px;line-height:1.8">1) ثبّت تطبيق <b>ntfy</b> من Play Store أو App Store (يعمل على iPhone أيضاً)<br>2) افتحه واضغط <b>+</b> ثم ألصق اسم القناة (انسخه من الزر)</p>
+    <div class="call-row"><a href="#" onclick="copyTopic('all');return false"><i class="fas fa-copy"></i> قناة الطلبات</a><a href="#" onclick="copyTopic('me');return false"><i class="fas fa-copy"></i> قناتي الخاصة</a></div>
+    <p class="otp-hint">الأولى لكل طلب جديد، والثانية لما يقبل الزبون عرضك.</p>
+    <button class="btn btn-p" onclick="VPerm.open(()=>startLocationTracking(),{notif:true,force:true})">🔔 الأذونات (الموقع والإشعارات)</button>
+    <button class="btn btn-p" onclick="testNtfy()">🧪 إشعار تجريبي</button>
+  </div>
+  <div class="account-section"><h4>الإشعارات</h4>
+    <div class="notification-toggle"><span>تفعيل</span>
+      <label class="toggle-switch"><input type="checkbox" id="notifToggle" onchange="saveNotificationPreference()"><span class="toggle-slider"></span></label></div>
+  </div>
+  <div class="account-section"><h4>السجل (آخر يومين)</h4><div id="accHistory" style="font-size:12px"></div></div>
+  <a href="https://wa.me/213784159047" target="_blank" class="btn whatsapp-btn"><i class="fab fa-whatsapp"></i> الدعم: 0784 159 047</a>
+  <button class="btn btn-danger" onclick="logout()">خروج</button>
+</div></div>
+
+<div class="dua-bar" id="duaBar">
+  <button class="dua-close" onclick="hideDuaBar()">&times;</button>
+  <div class="dua-text" id="duaText">✨</div>
+  <div id="duaDate">📅</div>
+</div>
+
+<div class="nav">
+  <div class="nav-i a" onclick="showTab('orders',this)"><i class="fas fa-list"></i><span>الطلبات</span></div>
+  <div class="nav-i" onclick="showTab('earnings',this)"><i class="fas fa-wallet"></i><span>أرباحي</span></div>
+  <div class="nav-i" onclick="openAccountModal()"><i class="fas fa-user"></i><span>حسابي</span></div>
+</div>
+
+<div class="toast" id="toast"><i class="fas fa-info-circle"></i><span id="toastMsg">رسالة</span></div>
+<audio id="notifSound" preload="auto"><source src="https://assets.mixkit.co/sfx/preview/mixkit-software-interface-click-234.mp3" type="audio/mpeg"></audio>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="maps.js"></script>
+<script src="config.js"></script>
+<script src="driver.js"></script>
+<script src="pwa.js"></script>
+</body>
+</html>
