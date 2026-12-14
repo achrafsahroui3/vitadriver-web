@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#00b36e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ViteDriver">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>ViteStore | التاجر</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Lalezar&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="merchant.css">
+</head>
+<body>
+<div class="header">
+  <div class="hello">لوحة التاجر 🏪</div>
+  <div class="location-badge" id="locationBadge" onclick="startGPS()" style="cursor:pointer"><i class="fas fa-location-dot"></i><span id="locationText">جاري تحديد الموقع...</span></div>
+</div>
+<div class="adhkar-banner" id="dailyAdhkar">✨</div>
+
+<div class="container">
+  <div class="main-card" id="homeTab">
+    <h3>أرسل طلب توصيل 📤</h3>
+    <div class="grid2">
+      <input class="input" id="merchantName" placeholder="اسم المتجر" disabled>
+      <input class="input" id="merchantPhone" placeholder="هاتف المتجر" disabled>
+    </div>
+    <input class="input" id="merchantAddress" placeholder="🏪 عنوان المتجر (يراه الموصل للاستلام)">
+    <input class="input" id="orderAddress" placeholder="📍 عنوان الزبون">
+    <input class="input" id="orderPhone" type="tel" placeholder="📞 هاتف الزبون" maxlength="10">
+    <input class="input" id="orderProduct" placeholder="📦 المنتج">
+    <input class="input" id="orderNotes" placeholder="📝 ملاحظات للموصل (اختياري)">
+    <div class="price-box"><div class="lbl">📍 موقع الزبون على الخريطة (اختياري)</div><div class="map-box" id="pickMap"></div><small>اضغط على الخريطة لوضع الدبوس ثم اسحبه لتصحيحه. يساعد الموصل يوصل أسرع.</small></div>
+    <div class="price-box"><div class="lbl">💰 ثمن المنتجات</div>
+      <input class="input" id="productPrice" type="number" min="0" placeholder="مثال: 200" oninput="updateTotal()"></div>
+    <div class="price-box"><div class="lbl">🚚 سعر التوصيل اللي تقترحه</div>
+      <div class="fee-slider"><input type="range" id="deliveryFee" min="200" max="5000" step="50" value="300" oninput="updateTotal()"><span class="fee-value" id="feeValue">300 دج</span></div>
+      <small>💬 الموصل يقدر يقبل أو يقترح سعراً آخر، وأنت تقرر.</small></div>
+    <div class="total-row"><span>الإجمالي</span><b id="previewTotal">300 دج</b></div>
+    <button class="btn btn-p" id="orderBtn" onclick="placeOrder()">إرسال للتوصيل 🚚</button>
+  </div>
+
+  <div id="ordersTab" style="display:none">
+    <div class="section-title"><span>طلباتي</span></div>
+    <div class="tabs"><button class="tab on" onclick="showOrdersTab('active',this)">النشطة</button><button class="tab" onclick="showOrdersTab('history',this)">السجل</button></div>
+    <div id="ordersList"></div>
+  </div>
+</div>
+
+<div class="modal" id="orderModal"><div class="modal-c">
+  <button class="close-modal" onclick="closeOrderModal()">&times;</button>
+  <h3>تفاصيل الطلب</h3>
+  <div class="account-section">
+    <div class="account-row"><span>المنتج</span><span class="val" id="mProduct"></span></div>
+    <div class="account-row"><span>ثمن المنتجات</span><span class="val" id="mPrice"></span></div>
+    <div class="account-row"><span>التوصيل</span><span class="val" id="mFee"></span></div>
+    <div class="account-row"><span>الإجمالي</span><span class="val" id="mTotal"></span></div>
+    <div class="account-row"><span>العنوان</span><span class="val" id="mAddress"></span></div>
+    <div class="account-row"><span>هاتف الزبون</span><span class="val" id="mPhone"></span></div>
+  </div>
+  <div style="margin:10px 0"><span class="pill st-pending" id="mStatus"></span></div>
+
+  <div class="neg-box" id="negBox" style="display:none">
+    <div class="who" id="negWho"></div>
+    <div class="offer" id="negOffer"></div>
+    <div class="timer" id="negTimer"></div>
+    <div class="neg-actions">
+      <button class="btn btn-p" onclick="acceptOffer()">✅ قبول</button>
+      <button class="btn btn-line" onclick="rejectOffer()">رفض</button>
+    </div>
+    <input class="field" id="counterInput" type="number" inputmode="numeric" placeholder="اقترح سعرك (دج)" style="margin-top:12px;font-size:18px">
+    <button class="btn btn-line" style="margin-top:8px" onclick="counterOffer()">💬 ارسل سعرك</button>
+  </div>
+  <div id="negHistory"></div>
+
+  <div class="otp-box" id="otpBox"><small>⚠️ أعطِ هذا الرمز للزبون ليسلّمه للموصل عند الاستلام</small><b id="mOtp">----</b></div>
+
+  <div class="driver-card" id="driverCard" style="display:none">
+    <div class="drv-row"><div class="drv-av">🛵</div><div><h4 id="dName">--</h4><p><i class="fas fa-motorcycle"></i> <span id="dVehicle">--</span></p><p style="color:var(--w)"><i class="fas fa-star"></i> <span id="dRating">5.0</span></p></div></div>
+    <div class="live"><span class="ico" id="liveIcon">🛒</span><span id="liveText"></span></div>
+    <div class="call-row"><a id="callDriver" href="#"><i class="fas fa-phone"></i> اتصال</a><a id="chatDriver" class="wa" href="#"><i class="fab fa-whatsapp"></i> واتساب</a></div>
+  </div>
+
+  <div id="cancelSection" style="display:none"><button class="btn btn-danger" onclick="cancelCurrentOrder()">إلغاء الطلب</button></div>
+
+  <div id="ratingSection" style="display:none">
+    <h3 style="margin-top:14px">قيّم الموصل ⭐</h3>
+    <div class="stars" id="stars"></div>
+    <textarea class="input" id="ratingComment" placeholder="تعليقك (اختياري)"></textarea>
+    <button class="btn btn-p" onclick="submitRating()">إرسال التقييم</button>
+  </div>
+</div></div>
+
+<div class="modal" id="accountModal"><div class="modal-c">
+  <button class="close-modal" onclick="closeAccountModal()">&times;</button>
+  <h3>حسابي</h3>
+  <div class="account-section">
+    <div class="account-row"><span>الاسم</span><span class="val" id="accName">--</span></div>
+    <div class="account-row"><span>الهاتف</span><span class="val" id="accPhone">--</span></div>
+    <div class="account-row"><span>إجمالي الطلبات</span><span class="val" id="accOrders">0</span></div>
+  </div>
+  <button class="btn btn-danger" onclick="logout()">خروج</button>
+</div></div>
+
+<div class="nav">
+  <div class="nav-i a" id="nav-home" onclick="showTab('home',this)"><i class="fas fa-house"></i><span>الرئيسية</span></div>
+  <div class="nav-i" id="nav-orders" onclick="showTab('orders',this)"><i class="fas fa-box"></i><span>طلباتي</span></div>
+  <div class="nav-i" onclick="openAccountModal()"><i class="fas fa-user"></i><span>حسابي</span></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="maps.js"></script>
+<script src="config.js"></script>
+<script src="merchant.js"></script>
+<script src="pwa.js"></script>
+</body>
+</html>
