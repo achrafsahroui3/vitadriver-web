@@ -52,7 +52,7 @@ async function placeOrder(){
   if(!/^(05|06|07)[0-9]{8}$/.test(phone)) return toast('رقم الهاتف يبدأ بـ 05 أو 06 أو 07 ويتكون من 10 أرقام','e');
   btn.disabled=true;btn.innerText='جاري الإرسال...';
   try{
-    await db.collection('orders').add({
+    const ref=await db.collection('orders').add({
       customerId:currentUser.uid,customerName:name,customerPhone:phone,product,address,notes,
       otp:Math.floor(1000+Math.random()*9000).toString(),
       itemsPrice,deliveryFee:fee,proposedFee:fee,total:itemsPrice+fee,
@@ -61,7 +61,7 @@ async function placeOrder(){
       dropoffLocation:(l=>l?new firebase.firestore.GeoPoint(l.lat,l.lng):null)(picker?.get()||userLocation),
       createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdAtMs:Date.now()
     });
-    ntfyPublish(NTFY_ALL,'📦 طلب توصيل جديد',`${product} • ${fmt(fee)} دج`);
+    pushNotify('new_order',ref.id);   // إشعار Push للموصلين
     if(userData&&(userData.name!==name||userData.phone!==phone)) await db.collection('users').doc(currentUser.uid).update({name,phone});
     toast('تم إرسال طلبك! 🛵','s');
     ['orderProduct','orderAddress','orderNotes','productPrice'].forEach(i=>$(i).value='');
@@ -161,9 +161,9 @@ function closeOrderModal(){
 // قبول عرض الموصل → يُسند الطلب له مباشرة (driver.js يلتقطه تلقائياً)
 async function acceptOffer(){
   if(!openId) return;
-  const o0=openOrder;
+  const oid=openId;
   try{
-    const ref=db.collection('orders').doc(openId);
+    const ref=db.collection('orders').doc(oid);
     await db.runTransaction(async tx=>{
       const s=await tx.get(ref),o=s.data();
       if(!s.exists||o.status!=='pending'||!o.driverPendingId||o.negotiation?.lastProposedBy!=='driver') throw new Error('العرض لم يعد متاحاً');
@@ -174,7 +174,7 @@ async function acceptOffer(){
         'negotiation.history':[...(o.negotiation.history||[]),{by:'customer',price:fee,at:Date.now(),accepted:true}],
         acceptedAt:firebase.firestore.FieldValue.serverTimestamp()});
     });
-    if(o0?.driverPendingId) ntfyPublish(NTFY_PREFIX+o0.driverPendingId,'🎉 تم قبول عرضك!',`${o0.product||''} • ${fmt(o0.proposedFee)} دج`,5);
+    pushNotify('offer_accepted',oid);   // إشعار Push للموصل الذي قُبل عرضه
     toast('تم قبول العرض ✅','s');
   }catch(e){toast(e.message,'e');}
 }
@@ -182,13 +182,14 @@ async function acceptOffer(){
 async function counterOffer(){
   const price=parseInt($('counterInput').value);
   if(!price||price<50) return toast('أدخل سعراً صحيحاً','e');
+  const oid=openId;
   try{
-    const ref=db.collection('orders').doc(openId),o=(await ref.get()).data();
+    const ref=db.collection('orders').doc(oid),o=(await ref.get()).data();
     if(o.status!=='pending') return toast('الطلب لم يعد متاحاً','e');
     await ref.update({proposedFee:price,driverPendingId:null,driverPendingName:null,
       'negotiation.lastProposedBy':'customer','negotiation.lastProposedAt':Date.now(),'negotiation.status':'open',
       'negotiation.history':[...(o.negotiation?.history||[]),{by:'customer',price,at:Date.now()}]});
-    ntfyPublish(NTFY_ALL,'💬 سعر جديد على طلب',`${o.product||''} • ${fmt(price)} دج`);
+    pushNotify('price_update',oid);   // إشعار Push للموصلين بالسعر الجديد
     $('counterInput').value='';toast('تم إرسال سعرك للموصلين','s');
   }catch(e){toast(e.message,'e');}
 }

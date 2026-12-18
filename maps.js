@@ -82,6 +82,7 @@ const VPerm={
     }else if('Notification' in window){
       try{await Notification.requestPermission();}catch(e){}
       this._render();
+      this._cb&&this._cb();   // بعد السماح: نسجل توكن الإشعارات مباشرة
     }
   },
   later(){localStorage.setItem('vperm_x',new Date().toDateString());this._close();},

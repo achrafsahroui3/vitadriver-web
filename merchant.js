@@ -13,18 +13,21 @@ const fmt=n=>(n||0).toLocaleString('ar-DZ');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ST={pending:'⏳ انتظار',accepted:'🛒 يشتري',picked:'📍 قريب',delivered:'✅ مكتمل',cancelled:'❌ ملغي'};
 
-let currentUser=null,userData=null,userLocation=null,watchId=null;
+let currentUser=null,userData=null,userLocation=null,watchId=null,lastLocSave=0;
 let tab='active',unsubOrders=null,unsubOrder=null,openId=null,openOrder=null,rating=0,negTick=null;
 
 function toast(m,t=''){const e=$('toast');e.innerText=m;e.className='toast '+t+' show';clearTimeout(toast._t);toast._t=setTimeout(()=>e.classList.remove('show'),3200);}
 
-// GPS
+// GPS (نحفظ الموقع في Firestore مرة كل دقيقة فقط لتوفير الحصة المجانية)
 function badge(type,text){const b=$('locationBadge');b.className='location-badge '+type;$('locationText').innerText=text;}
 function startGPS(){
   VGeo.watch(p=>{
     userLocation={lat:p.coords.latitude,lng:p.coords.longitude};
     picker?.center(userLocation.lat,userLocation.lng);
-    if(currentUser) db.collection('users').doc(currentUser.uid).update({location:new firebase.firestore.GeoPoint(userLocation.lat,userLocation.lng),locationAccuracy:p.coords.accuracy,lastLocationUpdate:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+    if(currentUser&&Date.now()-lastLocSave>60000){
+      lastLocSave=Date.now();
+      db.collection('users').doc(currentUser.uid).update({location:new firebase.firestore.GeoPoint(userLocation.lat,userLocation.lng),locationAccuracy:p.coords.accuracy,lastLocationUpdate:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+    }
     badge('ok',`تم تحديد موقعك (±${Math.round(p.coords.accuracy)}م)`);
   },(t,m)=>badge(t==='warn'?'':t,m));
 }
@@ -56,7 +59,7 @@ async function placeOrder(){
   const otp=Math.floor(1000+Math.random()*9000).toString();
   btn.disabled=true;btn.innerText='جاري الإرسال...';
   try{
-    await db.collection('orders').add({
+    const ref=await db.collection('orders').add({
       merchantId:currentUser.uid,merchantName:userData?.name||'متجر',merchantPhone:userData?.phone||'',
       product,address,phone,customerPhone:phone,pickupAddress:pa,notes,otp,
       itemsPrice,deliveryFee:fee,proposedFee:fee,total:itemsPrice+fee,
@@ -66,7 +69,7 @@ async function placeOrder(){
       dropoffLocation:(l=>l?new firebase.firestore.GeoPoint(l.lat,l.lng):null)(picker?.get()),
       createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdAtMs:Date.now()
     });
-    ntfyPublish(NTFY_ALL,'📦 طلب توصيل جديد',`${product} • ${fmt(fee)} دج`);
+    pushNotify('new_order',ref.id);   // إشعار Push للموصلين
     if((userData?.address||'')!==pa){ db.collection('users').doc(currentUser.uid).update({address:pa}).catch(()=>{}); if(userData) userData.address=pa; }
     toast(`تم الإرسال! 🛵 رمز التسليم: ${otp}`,'s');
     ['orderAddress','orderPhone','orderProduct','orderNotes','productPrice'].forEach(i=>$(i).value='');
@@ -167,9 +170,9 @@ function closeOrderModal(){
 // قبول عرض الموصل → يُسند الطلب له مباشرة (driver.js يلتقطه تلقائياً)
 async function acceptOffer(){
   if(!openId) return;
-  const o0=openOrder;
+  const oid=openId;
   try{
-    const ref=db.collection('orders').doc(openId);
+    const ref=db.collection('orders').doc(oid);
     await db.runTransaction(async tx=>{
       const s=await tx.get(ref),o=s.data();
       if(!s.exists||o.status!=='pending'||!o.driverPendingId||o.negotiation?.lastProposedBy!=='driver') throw new Error('العرض لم يعد متاحاً');
@@ -180,7 +183,7 @@ async function acceptOffer(){
         'negotiation.history':[...(o.negotiation.history||[]),{by:'merchant',price:fee,at:Date.now(),accepted:true}],
         acceptedAt:firebase.firestore.FieldValue.serverTimestamp()});
     });
-    if(o0?.driverPendingId) ntfyPublish(NTFY_PREFIX+o0.driverPendingId,'🎉 تم قبول عرضك!',`${o0.product||''} • ${fmt(o0.proposedFee)} دج`,5);
+    pushNotify('offer_accepted',oid);   // إشعار Push للموصل الذي قُبل عرضه
     toast('تم قبول العرض ✅','s');
   }catch(e){toast(e.message,'e');}
 }
@@ -188,13 +191,14 @@ async function acceptOffer(){
 async function counterOffer(){
   const price=parseInt($('counterInput').value);
   if(!price||price<50) return toast('أدخل سعراً صحيحاً','e');
+  const oid=openId;
   try{
-    const ref=db.collection('orders').doc(openId),o=(await ref.get()).data();
+    const ref=db.collection('orders').doc(oid),o=(await ref.get()).data();
     if(o.status!=='pending') return toast('الطلب لم يعد متاحاً','e');
     await ref.update({proposedFee:price,driverPendingId:null,driverPendingName:null,
       'negotiation.lastProposedBy':'merchant','negotiation.lastProposedAt':Date.now(),'negotiation.status':'open',
       'negotiation.history':[...(o.negotiation?.history||[]),{by:'merchant',price,at:Date.now()}]});
-    ntfyPublish(NTFY_ALL,'💬 سعر جديد على طلب',`${o.product||''} • ${fmt(price)} دج`);
+    pushNotify('price_update',oid);   // إشعار Push للموصلين بالسعر الجديد
     $('counterInput').value='';toast('تم إرسال سعرك للموصلين','s');
   }catch(e){toast(e.message,'e');}
 }

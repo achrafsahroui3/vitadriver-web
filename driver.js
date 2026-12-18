@@ -30,11 +30,20 @@ const feeOf=o=>o.proposedFee||o.deliveryFee||0;
 let currentUser=null,userData=null,currentActiveOrder=null,currentOrderData=null;
 let watchId=null,online=true,notificationsEnabled=true,firstSnapshot=true;
 let unsubOrders=null,unsubUser=null,unsubActive=null,unsubMine=null,unsubEarnings=null,unsubHistory=null;
-let negOrderId=null,driverNegTimer=null,fcmReady=false;
+let negOrderId=null,driverNegTimer=null,fcmReady=false,lastLocSave=0;
 
-// ── GPS ──
+// ── GPS (نحفظ موقع الموصل في Firestore مرة كل دقيقة ليعرف النظام الأقرب) ──
 function startLocationTracking(){
-  VGeo.watch(pos=>setText('gpsT',`نشط (±${Math.round(pos.coords.accuracy)}م)`),(t,m)=>{ setText('gpsT',m); if(t==='err') toast(m,'e'); });
+  VGeo.watch(pos=>{
+    setText('gpsT',`نشط (±${Math.round(pos.coords.accuracy)}م)`);
+    if(currentUser&&Date.now()-lastLocSave>60000){
+      lastLocSave=Date.now();
+      db.collection('users').doc(currentUser.uid).update({
+        location:new firebase.firestore.GeoPoint(pos.coords.latitude,pos.coords.longitude),
+        lastLocationUpdate:firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(()=>{});
+    }
+  },(t,m)=>{ setText('gpsT',m); if(t==='err') toast(m,'e'); });
 }
 function stopLocationTracking(){ VGeo.stop(); }
 
@@ -80,17 +89,55 @@ function playSound(){
   try{ const a=$('notifSound'); if(a){a.currentTime=0;a.play().catch(()=>{});} if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){}
 }
 
-// ── FCM (آمن) ──
-async function initFCM(ask){
+// ── FCM (إشعارات Push حتى والتطبيق مغلق) ──
+// ask=true  → يطلب الإذن من المستخدم (عند ضغط زر)
+// ask=false → يسجل التوكن فقط إذا كان الإذن ممنوحاً من قبل
+// تطبيق الأندرويد (Capacitor): نستعمل plugin الإشعارات الأصلي بدل إشعارات المتصفح
+const IS_NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+let nativeReady=false;
+async function initNativePush(ask){
+  const PN=window.Capacitor?.Plugins?.PushNotifications;
+  if(!PN){ if(ask) toast('plugin الإشعارات غير مثبّت في التطبيق','e'); return; }
   try{
-    if(!('Notification' in window)||!('serviceWorker' in navigator)||typeof firebase.messaging!=='function') return;
-    if(!firebase.messaging.isSupported||!firebase.messaging.isSupported()) return;
+    let p=await PN.checkPermissions();
+    if(p.receive!=='granted'){
+      p=await PN.requestPermissions();                    // نافذة النظام (أندرويد 13+)
+      if(p.receive!=='granted'){ if(ask) toast('الإشعارات مرفوضة — فعّلها من إعدادات الهاتف ← التطبيقات','e'); return; }
+    }
+    if(!nativeReady){
+      nativeReady=true;
+      PN.addListener('registration',t=>{
+        if(currentUser) db.collection('users').doc(currentUser.uid).update({fcmTokenApp:t.value}).catch(()=>{});
+      });
+      PN.addListener('registrationError',e=>console.log('Push:',JSON.stringify(e)));
+      // التطبيق مفتوح: الطلبات الجديدة يلتقطها Firestore، هنا فقط الأنواع الأخرى
+      PN.addListener('pushNotificationReceived',n=>{ const d=n.data||{}; if(d.type==='new_order') return; playSound(); toast(n.title||d.title||'إشعار جديد','s'); });
+    }
+    try{ await PN.createChannel({id:'orders',name:'الطلبات',description:'طلبات التوصيل الجديدة',importance:5,visibility:1,vibration:true}); }catch(e){}
+    await PN.register();
+    if(ask) toast('تم تفعيل إشعارات الطلبات 🔔','s');
+  }catch(e){ console.log('NativePush:',e.message); if(ask) toast('تعذر تفعيل الإشعارات: '+e.message,'e'); }
+}
+
+async function initFCM(ask){
+  if(IS_NATIVE) return initNativePush(ask);
+  try{
+    if(!('Notification' in window)||!('serviceWorker' in navigator)||typeof firebase.messaging!=='function'){
+      if(ask) toast('هذا المتصفح لا يدعم الإشعارات (على iPhone أضف التطبيق للشاشة الرئيسية أولاً)','e');
+      return;
+    }
+    if(!firebase.messaging.isSupported||!firebase.messaging.isSupported()){
+      if(ask) toast('هذا المتصفح لا يدعم الإشعارات','e');
+      return;
+    }
     if(Notification.permission==='denied'){ if(ask) toast('الإشعارات محظورة — فعّلها من إعدادات المتصفح','e'); return; }
     if(Notification.permission!=='granted'){
       if(!ask) return;                                   // نطلب الإذن فقط بعد ضغطة من المستخدم
       if((await Notification.requestPermission())!=='granted') return;
     }
-    const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    // نفس ملف الـ Service Worker الذي يسجله pwa.js (ملف واحد فقط)
+    const reg=await navigator.serviceWorker.register('./sw.js');
+    await navigator.serviceWorker.ready;
     const msg=firebase.messaging();
     const token=await msg.getToken({vapidKey:VAPID_KEY,serviceWorkerRegistration:reg});
     if(token&&currentUser) await db.collection('users').doc(currentUser.uid).update({fcmToken:token}).catch(()=>{});
@@ -100,7 +147,7 @@ async function initFCM(ask){
       msg.onMessage(p=>{ const d=p.data||{}; if(d.type==='new_order') return; playSound(); toast(d.title||'إشعار جديد','s'); });
     }
     if(ask) toast('تم تفعيل إشعارات الطلبات 🔔','s');
-  }catch(e){ console.log('FCM:',e.message); }
+  }catch(e){ console.log('FCM:',e.message); if(ask) toast('تعذر تفعيل الإشعارات: '+e.message,'e'); }
 }
 
 // ── Auth ──
@@ -129,9 +176,9 @@ auth.onAuthStateChanged(async user=>{
   updateDua();
   if(localStorage.getItem('duaBarHidden')) $('duaBar')?.style.setProperty('display','none');
   db.collection('users').doc(user.uid).update({isOnline:true,lastSeen:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
-  if(!localStorage.getItem('ntfyDone')) setTimeout(()=>toast('فعّل إشعارات الطلبات: حسابي ← إشعارات الطلبات 🔔','w'),2500);
   startLocationTracking(); startMyOrderListener(); startRealtimeOrders(); startEarnings();
-  setTimeout(()=>VPerm.open(()=>startLocationTracking(),{notif:true}),900);
+  initFCM(false);   // إذا الإذن ممنوح من قبل: نسجل/نجدد توكن الإشعارات
+  setTimeout(()=>VPerm.open(()=>{startLocationTracking();initFCM(false);},{notif:true}),900);
 });
 
 function updateFame(r){
@@ -506,7 +553,7 @@ async function logout(){
   if(!confirm('تسجيل الخروج؟')) return;
   try{
     stopLocationTracking();
-    if(currentUser) await db.collection('users').doc(currentUser.uid).update({isOnline:false,fcmToken:null,lastSeen:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+    if(currentUser) await db.collection('users').doc(currentUser.uid).update({isOnline:false,fcmToken:null,fcmTokenApp:null,lastSeen:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
     cleanupAll(); localStorage.removeItem('vd_role'); localStorage.removeItem('vd_verified');
     await auth.signOut(); window.location.href='index.html';
   }catch(e){ toast('فشل الخروج','e'); }
@@ -541,14 +588,6 @@ function toggleNotifications(){
   const t=$('notifToggle'); if(t) t.checked=notificationsEnabled;
   saveNotificationPreference();
 }
-// ── إشعارات ntfy ──
-function ntfyTopic(w){ return w==='all'?NTFY_ALL:NTFY_PREFIX+(currentUser?.uid||''); }
-async function copyTopic(w){
-  const t=ntfyTopic(w);
-  try{ await navigator.clipboard.writeText(t); toast('تم نسخ اسم القناة — ألصقه في تطبيق ntfy','s'); localStorage.setItem('ntfyDone','1'); }
-  catch(e){ prompt('انسخ اسم القناة:',t); }
-}
-function testNtfy(){ ntfyPublish(NTFY_ALL,'✅ تجربة الإشعارات','إذا وصلك هذا الإشعار فكل شيء يعمل',3); toast('تم الإرسال — تحقق من تطبيق ntfy','s'); }
 function refreshOrders(){ if(currentActiveOrder) return; toast('تحديث...'); startRealtimeOrders(); }
 
 document.addEventListener('DOMContentLoaded',()=>{
