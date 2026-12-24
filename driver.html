@@ -145,12 +145,10 @@
     <div class="account-row"><span>الديون الحالية</span><span class="val" style="color:var(--e)" id="accDebt">0 دج</span></div>
     <div class="account-row"><span>صافي الربح</span><span class="val" id="accNet">0 دج</span></div>
   </div>
-  <div class="account-section"><h4>🔔 إشعارات الطلبات (مجانية)</h4>
-    <p style="font-size:12px;line-height:1.8">1) ثبّت تطبيق <b>ntfy</b> من Play Store أو App Store (يعمل على iPhone أيضاً)<br>2) افتحه واضغط <b>+</b> ثم ألصق اسم القناة (انسخه من الزر)</p>
-    <div class="call-row"><a href="#" onclick="copyTopic('all');return false"><i class="fas fa-copy"></i> قناة الطلبات</a><a href="#" onclick="copyTopic('me');return false"><i class="fas fa-copy"></i> قناتي الخاصة</a></div>
-    <p class="otp-hint">الأولى لكل طلب جديد، والثانية لما يقبل الزبون عرضك.</p>
-    <button class="btn btn-p" onclick="VPerm.open(()=>startLocationTracking(),{notif:true,force:true})">🔔 الأذونات (الموقع والإشعارات)</button>
-    <button class="btn btn-p" onclick="testNtfy()">🧪 إشعار تجريبي</button>
+  <div class="account-section"><h4>🔔 إشعارات الطلبات</h4>
+    <p style="font-size:12px;line-height:1.8">فعّل الإشعارات لتصلك الطلبات الجديدة حتى والتطبيق مغلق.</p>
+    <button class="btn btn-p" onclick="initFCM(true)">🔔 تفعيل الإشعارات</button>
+    <button class="btn btn-p" onclick="VPerm.open(()=>{startLocationTracking();initFCM(false);},{notif:true,force:true})">⚙️ الأذونات (الموقع والإشعارات)</button>
   </div>
   <div class="account-section"><h4>الإشعارات</h4>
     <div class="notification-toggle"><span>تفعيل</span>
